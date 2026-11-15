@@ -125,7 +125,7 @@ function masterBlock() {
 
 function renderNote(note = $('master-note')) {
   if (!note) return;
-  let text = 'Switch off to see Google\'s normal colours';
+  let text = current.darkMode === false ? 'Off: Google\'s normal colours' : 'Switch off to see Google\'s normal colours';
   if (tabApp && current[tabApp] === false) text = `Off for ${APP_NAMES[tabApp]} (turn it on in the ${APP_NAMES[tabApp] === 'Gmail' ? 'Gmail' : 'Docs'} tab)`;
   note.textContent = text;
 }
@@ -137,7 +137,12 @@ function coloursBlock() {
     h('button', {
       type: 'button', class: 'swatch', title: name, 'aria-label': name, 'data-bg': bg, 'data-text': text,
       style: `background:${bg};color:${text}`,
-      onclick: () => save({ docPage: 'custom', pageBg: bg, pageText: text }),
+      onclick: () => {
+        for (const [k, v] of [['pageBg', bg], ['pageText', text]]) {
+          for (const el of bound.get(k) || []) { el.value = v; el.classList.remove('bad'); el.removeAttribute('aria-invalid'); }
+        }
+        save({ docPage: 'custom', pageBg: bg, pageText: text });
+      },
     }, 'Aa'));
   const hexField = (key, label) => {
     const id = 'hex-' + key;
@@ -149,7 +154,9 @@ function coloursBlock() {
       const ok = MSG_HEX.test(v);
       input.classList.toggle('bad', !ok);
       input.setAttribute('aria-invalid', String(!ok));
-      if (ok) save({ docPage: 'custom', [key]: v.toLowerCase() });
+      if (!ok) return;
+      input.value = v.toLowerCase(); // shown as saved, even if it was already the saved colour
+      save({ docPage: 'custom', [key]: input.value });
     };
     input.addEventListener('change', commit);
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') commit(); });
@@ -166,7 +173,7 @@ function coloursBlock() {
 function renderColours() {
   for (const b of document.querySelectorAll('.swatch')) {
     const on = current.docPage === 'custom'
-      && b.dataset.bg === current.pageBg.toLowerCase() && b.dataset.text === current.pageText.toLowerCase();
+      && b.dataset.bg === String(current.pageBg || '').toLowerCase() && b.dataset.text === String(current.pageText || '').toLowerCase();
     b.setAttribute('aria-pressed', String(on));
   }
   const card = document.querySelector('.card.colours-card');
@@ -236,7 +243,9 @@ function showPower() {
   $('off-msg').textContent = on ? '' : 'Off. Nothing is changed on Google Docs or Gmail.';
   $('off-bar').hidden = on;
 }
+let loaded = false; // a click before the settings are read would be overwritten by them
 $('power').addEventListener('click', () => {
+  if (!loaded) return;
   current.enabled = current.enabled === false;
   showPower();
   save({ enabled: current.enabled });
@@ -261,6 +270,7 @@ Promise.all([
   browser.tabs.query({ active: true, currentWindow: true }).catch(() => []),
 ]).then(([s, [tab]]) => {
   current = s;
+  loaded = true;
   tabApp = tab?.url ? msgAppFor(tab.url) : null;
   render();
   showPower();

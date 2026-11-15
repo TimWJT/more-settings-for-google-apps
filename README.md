@@ -44,7 +44,7 @@ Open an issue on the [Issues page](https://github.com/TimWJT/more-settings-for-g
 ## For developers
 
 - Run from source: open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on** and pick `manifest.json`. Open a Google Doc. After editing a file, click **Reload** on the add-on there and refresh the tab.
-- Build: `npx web-ext build --overwrite-dest --ignore-files "*.md"`
+- Build: `npx web-ext build --overwrite-dest` (the files left out are listed in `web-ext-config.mjs`)
 - The filter maths is explained at the top of `dark.css`. Test steps and the status of the clean-up selectors are in [TESTING.md](TESTING.md).
 
 ## Licence

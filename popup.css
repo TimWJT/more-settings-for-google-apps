@@ -37,7 +37,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .header { display: flex; align-items: center; gap: 14px; margin: 0 4px 18px; }
 .header img { width: 46px; height: 46px; }
 .header h1 { font-size: 32px; font-weight: 650; letter-spacing: -0.015em; color: #f2f2f2; line-height: 1.05; }
-.header h1 span { display: block; font-size: 15px; font-weight: 600; letter-spacing: 0; color: #f2f2f2b3; margin-top: 2px; }
 
 /* Tabs */
 .tabs {
@@ -200,7 +199,7 @@ select option { background: #222; }
   border-radius: var(--radius-sm);
   padding: 5px 8px;
 }
-.hex:focus-visible { outline: none; border-color: var(--accent); }
+.hex:focus-visible { outline: 2px solid transparent; border-color: var(--accent); } /* transparent outline: still shows in high-contrast mode */
 .hex.bad { border-color: var(--error); }
 .colours small { color: var(--muted); font-size: 12px; }
 .card .note { color: var(--muted); font-size: 12.5px; }

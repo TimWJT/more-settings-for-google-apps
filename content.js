@@ -6,8 +6,10 @@
   const root = document.documentElement;
   const app = msgAppFor(location.href);
   const LEVEL_A = { gmail: 0.8528, charcoal: 0.9074, soft: 0.82, grey: 0.88, black: 1 };
-  // Slides "present" pages show slides full size: never darken them.
-  const presenting = app === 'appSlides' && /\/present(\/|$)/.test(location.pathname);
+  // Slides "present" pages show slides full size: never darken them. Checked again on each change and
+  // page move, in case Slides switches between editing and presenting without loading a new page.
+  const isPresenting = () => app === 'appSlides' && /\/present(\/|$)/.test(location.pathname);
+  let presenting = isPresenting();
   let s = { ...MSG_DEFAULTS };
   let sidePanelWas = null;
 
@@ -28,7 +30,7 @@
   const NS = 'http://www.w3.org/2000/svg';
   let svgParts = null;
   function buildFilter() {
-    if (svgParts) return true;
+    if (svgParts?.svg.isConnected) return true;
     try {
       const el = (tag, attrs = {}) => {
         const n = document.createElementNS(NS, tag);
@@ -46,8 +48,8 @@
       const fU = ['R', 'G', 'B'].map((c) => undo.appendChild(el('feFunc' + c, { type: 'linear' })));
       filter.append(preHue, target, midHue, undo);
       svg.appendChild(filter);
-      root.appendChild(svg);
-      svgParts = { preHue, fT, fU };
+      (document.body || root).appendChild(svg);
+      svgParts = { svg, preHue, fT, fU };
       return true;
     } catch {
       svgParts = null;
@@ -82,10 +84,12 @@
   function apply() {
     // Power button off: no dark mode and no clean-up (every option treated as off; saved options stay as they are).
     const on = s.enabled !== false;
+    presenting = isPresenting();
     const dark = on && !presenting && s.darkMode && s[app] !== false;
     root.toggleAttribute('data-msgd-off', !dark);
     // Present pages are always light: don't let them save "off" for the next Slides editor load (white flash).
-    if (!presenting) try { localStorage.setItem(OFF_KEY, dark ? '0' : '1'); } catch { /* blocked */ }
+    // Only "off" needs remembering (dark is the default), so nothing is left in the page's storage while dark is on.
+    if (!presenting) try { if (dark) localStorage.removeItem(OFF_KEY); else localStorage.setItem(OFF_KEY, '1'); } catch { /* blocked */ }
     const mail = app === 'appGmail';
     const level = mail ? s.mailLevel : s.level;
     if (root.getAttribute('data-msgd-level') !== level) root.setAttribute('data-msgd-level', level);
@@ -109,10 +113,11 @@
     root.toggleAttribute('data-msgd-nogemini', on && !!(mail ? s.mailHideGemini : s.hideGemini));
     root.toggleAttribute('data-msgd-nohelpme', on && !!s.hideHelpMe);
     root.toggleAttribute('data-msgd-nomeet', on && !!s.hideMeet);
-    root.toggleAttribute('data-msgd-noside', on && !!s.hideSidePanel);
+    // Side panel is a Docs-tab setting: Docs, Sheets, Slides and Forms only, not Gmail.
+    const sideHidden = on && !mail && !!s.hideSidePanel;
+    root.toggleAttribute('data-msgd-noside', sideHidden);
     root.toggleAttribute('data-msgd-thin', on && !!s.thinScrollbars);
     // Docs sizes the editor in JS; nudge it to re-measure when the side panel appears or goes.
-    const sideHidden = on && !!s.hideSidePanel;
     if (sidePanelWas !== null && sidePanelWas !== sideHidden) {
       requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
     }
@@ -137,7 +142,8 @@
   // pop-outs use ?th=…). The email-card rules in dark.css only switch on while this is set, so the inbox loads
   // with no extra style work. Two cheap listeners on navigation, nothing watching the page.
   if (app === 'appGmail') {
-    const mailOpen = () => /\/[A-Za-z0-9_-]{16,}(?:[/?]|$)/.test(location.hash) || /[?&]th=/.test(location.search);
+    // Email ids are letters and digits only, so label names with - or _ (#label/uni-courses-2026) don't count.
+    const mailOpen = () => /\/[A-Za-z0-9]{16,}(?:[/?]|$)/.test(location.hash) || /[?&]th=/.test(location.search);
     const syncMail = () => {
       const open = mailOpen();
       if (root.hasAttribute('data-msgd-mailopen') !== open) root.toggleAttribute('data-msgd-mailopen', open);
@@ -146,6 +152,8 @@
     window.addEventListener('hashchange', syncMail);
     window.addEventListener('popstate', syncMail);
   }
+
+  if (app === 'appSlides') window.addEventListener('popstate', () => { if (loaded && isPresenting() !== presenting) apply(); });
 
   // Presenting in Slides / fullscreen video: show true colours.
   document.addEventListener('fullscreenchange', () => {
