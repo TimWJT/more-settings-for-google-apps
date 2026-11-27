@@ -19,12 +19,10 @@ const TABS = [
       },
       { wide: true, title: 'Docs page colours', colours: true },
       {
-        wide: true,
         title: 'Dark in',
         checks: [['appDocs', 'Docs'], ['appSheets', 'Sheets'], ['appSlides', 'Slides'], ['appForms', 'Forms']],
       },
       {
-        wide: true,
         title: 'Hide',
         switches: [
           ['hideGemini', 'Gemini', 'Gemini buttons and side panel'],
@@ -66,7 +64,7 @@ const APP_NAMES = {
 };
 
 const $ = (id) => document.getElementById(id);
-const save = (obj) => browser.storage.local.set(obj);
+const save = (obj) => browser.storage.local.set(obj).catch(() => {});
 let current = { ...MSG_DEFAULTS };
 let tabApp = null;
 
@@ -132,6 +130,14 @@ function renderNote(note = $('master-note')) {
 
 // ---------- My colours ----------
 // Swatches plus hex boxes. No <input type="color">: Firefox closes the popup when its colour dialog opens.
+function syncHexError() {
+  const err = $('hex-err');
+  if (!err) return;
+  const anyBad = ['pageBg', 'pageText'].some((k) => (bound.get(k) || []).some((el) => el.classList.contains('bad')));
+  err.hidden = !anyBad;
+  err.textContent = anyBad ? 'Use a 6-digit hex colour, like #181818.' : '';
+}
+
 function coloursBlock() {
   const swatches = MSG_PAGE_PRESETS.map(([name, bg, text]) =>
     h('button', {
@@ -139,8 +145,14 @@ function coloursBlock() {
       style: `background:${bg};color:${text}`,
       onclick: () => {
         for (const [k, v] of [['pageBg', bg], ['pageText', text]]) {
-          for (const el of bound.get(k) || []) { el.value = v; el.classList.remove('bad'); el.removeAttribute('aria-invalid'); }
+          for (const el of bound.get(k) || []) {
+            el.value = v;
+            el.classList.remove('bad');
+            el.removeAttribute('aria-invalid');
+            el.removeAttribute('aria-describedby');
+          }
         }
+        syncHexError();
         save({ docPage: 'custom', pageBg: bg, pageText: text });
       },
     }, 'Aa'));
@@ -154,6 +166,9 @@ function coloursBlock() {
       const ok = MSG_HEX.test(v);
       input.classList.toggle('bad', !ok);
       input.setAttribute('aria-invalid', String(!ok));
+      if (ok) input.removeAttribute('aria-describedby');
+      else input.setAttribute('aria-describedby', 'hex-err');
+      syncHexError();
       if (!ok) return;
       input.value = v.toLowerCase(); // shown as saved, even if it was already the saved colour
       save({ docPage: 'custom', [key]: input.value });
@@ -166,6 +181,7 @@ function coloursBlock() {
   const block = h('div', { class: 'colours' },
     h('div', { class: 'swatches' }, ...swatches),
     h('div', { class: 'hexes' }, hexField('pageBg', 'Background'), hexField('pageText', 'Text')),
+    h('small', { id: 'hex-err', class: 'hex-err', role: 'alert', hidden: '' }),
     h('small', {}, 'Only changes what you see. The file, other people and printing keep the real colours.'));
   return block;
 }
@@ -240,8 +256,10 @@ function showPower() {
   $('power').title = on ? 'Turn the add-on off' : 'Turn the add-on on';
   document.body.classList.toggle('off', !on);
   $('rest').inert = !on;
-  $('off-msg').textContent = on ? '' : 'Off. Nothing is changed on Google Docs or Gmail.';
   $('off-bar').hidden = on;
+  const msg = $('off-msg');
+  if (on) msg.textContent = '';
+  else requestAnimationFrame(() => { if (current.enabled === false) msg.textContent = 'Off. Nothing is changed on Google Docs or Gmail.'; });
 }
 let loaded = false; // a click before the settings are read would be overwritten by them
 $('power').addEventListener('click', () => {
@@ -256,10 +274,15 @@ browser.storage.onChanged.addListener((changes, area) => {
   for (const [k, { newValue }] of Object.entries(changes)) {
     current[k] = newValue ?? MSG_DEFAULTS[k];
     for (const el of bound.get(k) || []) {
-      if (el.tagName === 'SELECT' || el.type === 'text') { el.value = current[k]; el.classList.remove('bad'); el.removeAttribute('aria-invalid'); }
-      else el.checked = !!current[k];
+      if (el.tagName === 'SELECT' || el.type === 'text') {
+        el.value = current[k];
+        el.classList.remove('bad');
+        el.removeAttribute('aria-invalid');
+        el.removeAttribute('aria-describedby');
+      } else el.checked = !!current[k];
     }
   }
+  syncHexError();
   renderNote();
   renderColours();
   showPower();

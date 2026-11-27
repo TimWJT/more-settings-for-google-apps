@@ -5,7 +5,15 @@
   'use strict';
   const root = document.documentElement;
   const app = msgAppFor(location.href);
-  const LEVEL_A = { gmail: 0.8528, charcoal: 0.9074, soft: 0.82, grey: 0.88, black: 1 };
+  if (!app) { root.setAttribute('data-msgd-off', ''); return; }
+  // [a, b] pairs matching dark.css so "My colours" undoes :root's filter without changing the UI shell.
+  const LEVELS = {
+    gmail: [0.8528, 1.1725],
+    charcoal: [0.9074, 1.016],
+    soft: [0.82, 1],
+    grey: [0.88, 1],
+    black: [1, 1],
+  };
   // Slides "present" pages show slides full size: never darken them. Checked again on each change and
   // page move, in case Slides switches between editing and presenting without loading a new page.
   const isPresenting = () => app === 'appSlides' && /\/present(\/|$)/.test(location.pathname);
@@ -17,16 +25,15 @@
   // before the first paint too (page localStorage is synchronous; storage.local isn't).
   const OFF_KEY = 'msgd-off-' + app;
   try { if (presenting || localStorage.getItem(OFF_KEY) === '1') root.setAttribute('data-msgd-off', ''); } catch { /* blocked */ }
-  if (app) root.setAttribute('data-msgd-app', app);
+  root.setAttribute('data-msgd-app', app);
 
   // ---------- "My colours" for the Docs page ----------
-  // Everything on screen goes through the page-wide filter F = invert(a) then hue-rotate(180°). So the page gets
-  // G = F⁻¹ ∘ T, where T maps white -> background and black -> text. One SVG filter, 3-4 steps:
+  // Everything on screen goes through the page-wide filter F = invert(a), hue-rotate(180°), brightness(b).
+  // So the page gets G = F⁻¹ ∘ T, where T maps white -> background and black -> text. One SVG filter, 4 steps:
   //   [hue 180° if the background is darker than the text, so coloured text keeps its colour]
   //   T per channel: out = text + (bg - text) · in
   //   hue 180° (undoes F's hue turn)
-  //   per channel: out = (in - a) / (1 - 2a) (undoes F's invert)
-  // F can only output values between 1-a and a, so "a" is raised just enough to reach your colours (exact colours).
+  //   per channel: out = (in / b - a) / (1 - 2a) (undoes F's brightness and invert, keeping :root's UI darkness intact)
   const NS = 'http://www.w3.org/2000/svg';
   let svgParts = null;
   function buildFilter() {
@@ -61,8 +68,7 @@
 
   function applyCustom() {
     const bg = channels(s.pageBg), text = channels(s.pageText);
-    const levelA = LEVEL_A[s.level] ?? 0.88;
-    const a = Math.min(1, Math.max(levelA, ...[...bg, ...text].map((v) => Math.max(v, 1 - v))));
+    const [a, b] = LEVELS[s.level] || LEVELS.charcoal;
     // Coloured text keeps its hue only if the filter flips light/dark: skip the first hue turn for light backgrounds.
     svgParts.preHue.setAttribute('values', lum(bg) < lum(text) ? '180' : '0');
     svgParts.fT.forEach((f, i) => {
@@ -71,21 +77,50 @@
     });
     const d = 1 - 2 * a;
     svgParts.fU.forEach((f) => {
-      f.setAttribute('slope', String(1 / d));
+      f.setAttribute('slope', String(1 / (b * d)));
       f.setAttribute('intercept', String(-a / d));
     });
-    // The page-wide filter (and the picture fix) use the raised a.
-    root.style.setProperty('--msgd-a', String(a));
-    root.style.setProperty('--msgd-k', String(1 / (2 * a - 1)));
-    root.style.setProperty('--msgd-b', '1');
-    root.style.setProperty('--msgd-ib', '1');
   }
 
+  // Gmail: is an email open? Gmail puts the email's id at the end of the address (#inbox/FMfcgz…, #search/x/FMfcgz…;
+  // pop-outs use ?th=…). Single-segment views like #label/longlabelname or #search/longsearchquery are lists, not open emails.
+  const mailOpen = () => {
+    if (/[?&]th=/.test(location.search)) return true;
+    const parts = location.hash.replace(/^#/, '').split('?')[0].split('/').filter(Boolean);
+    if (parts.length < 2) return false;
+    if (/^(?:label|search|category|settings|advanced-search)$/i.test(parts[0]) && parts.length < 3) return false;
+    return /^[A-Za-z0-9]{16,}$/.test(parts[parts.length - 1]);
+  };
+  const syncMail = () => {
+    if (s.enabled === false) return;
+    const open = mailOpen();
+    if (root.hasAttribute('data-msgd-mailopen') !== open) root.toggleAttribute('data-msgd-mailopen', open);
+  };
+
+  const EXTRA_ATTRS = [
+    'data-msgd-app', 'data-msgd-level', 'data-msgd-page', 'data-msgd-img',
+    'data-msgd-nogemini', 'data-msgd-nohelpme', 'data-msgd-nomeet',
+    'data-msgd-noside', 'data-msgd-thin', 'data-msgd-mailopen', 'data-msgd-fs',
+  ];
+
   function apply() {
-    // Power button off: no dark mode and no clean-up (every option treated as off; saved options stay as they are).
+    // Power button off: leave only data-msgd-off (to suppress dark.css), clean up all other attributes, SVG, and localStorage.
     const on = s.enabled !== false;
+    if (!on) {
+      root.setAttribute('data-msgd-off', '');
+      for (const attr of EXTRA_ATTRS) root.removeAttribute(attr);
+      if (svgParts?.svg.isConnected) svgParts.svg.remove();
+      try { localStorage.removeItem(OFF_KEY); } catch { /* blocked */ }
+      if (sidePanelWas === true) {
+        requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+      }
+      sidePanelWas = false;
+      return;
+    }
+
+    if (root.getAttribute('data-msgd-app') !== app) root.setAttribute('data-msgd-app', app);
     presenting = isPresenting();
-    const dark = on && !presenting && s.darkMode && s[app] !== false;
+    const dark = !presenting && s.darkMode && s[app] !== false;
     root.toggleAttribute('data-msgd-off', !dark);
     // Present pages are always light: don't let them save "off" for the next Slides editor load (white flash).
     // Only "off" needs remembering (dark is the default), so nothing is left in the page's storage while dark is on.
@@ -99,24 +134,20 @@
       && MSG_HEX.test(s.pageBg) && MSG_HEX.test(s.pageText) && buildFilter();
     // Only point the CSS at the filter once it exists: a missing filter would hide the page.
     if (custom) applyCustom();
-    else {
-      if (page === 'custom') page = 'dark';
-      root.style.removeProperty('--msgd-a');
-      root.style.removeProperty('--msgd-k');
-      root.style.removeProperty('--msgd-b');
-      root.style.removeProperty('--msgd-ib');
-    }
+    else if (page === 'custom') page = 'dark';
     if (root.getAttribute('data-msgd-page') !== page) root.setAttribute('data-msgd-page', page);
 
     const img = mail ? s.mailImages : s.imageMode;
     if (root.getAttribute('data-msgd-img') !== img) root.setAttribute('data-msgd-img', img);
-    root.toggleAttribute('data-msgd-nogemini', on && !!(mail ? s.mailHideGemini : s.hideGemini));
-    root.toggleAttribute('data-msgd-nohelpme', on && !!s.hideHelpMe);
-    root.toggleAttribute('data-msgd-nomeet', on && !!s.hideMeet);
+    root.toggleAttribute('data-msgd-nogemini', !!(mail ? s.mailHideGemini : s.hideGemini));
+    root.toggleAttribute('data-msgd-nohelpme', !!s.hideHelpMe);
+    root.toggleAttribute('data-msgd-nomeet', !!s.hideMeet);
     // Side panel is a Docs-tab setting: Docs, Sheets, Slides and Forms only, not Gmail.
-    const sideHidden = on && !mail && !!s.hideSidePanel;
+    const sideHidden = !mail && !!s.hideSidePanel;
     root.toggleAttribute('data-msgd-noside', sideHidden);
-    root.toggleAttribute('data-msgd-thin', on && !!s.thinScrollbars);
+    root.toggleAttribute('data-msgd-thin', !!s.thinScrollbars);
+    root.toggleAttribute('data-msgd-fs', !!document.fullscreenElement);
+    if (mail) syncMail();
     // Docs sizes the editor in JS; nudge it to re-measure when the side panel appears or goes.
     if (sidePanelWas !== null && sidePanelWas !== sideHidden) {
       requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
@@ -138,25 +169,32 @@
     if (loaded) apply();
   });
 
-  // Gmail: is an email open? Gmail puts the email's id at the end of the address (#inbox/FMfcgz…, #search/x/FMfcgz…;
-  // pop-outs use ?th=…). The email-card rules in dark.css only switch on while this is set, so the inbox loads
-  // with no extra style work. Two cheap listeners on navigation, nothing watching the page.
   if (app === 'appGmail') {
-    // Email ids are letters and digits only, so label names with - or _ (#label/uni-courses-2026) don't count.
-    const mailOpen = () => /\/[A-Za-z0-9]{16,}(?:[/?]|$)/.test(location.hash) || /[?&]th=/.test(location.search);
-    const syncMail = () => {
-      const open = mailOpen();
-      if (root.hasAttribute('data-msgd-mailopen') !== open) root.toggleAttribute('data-msgd-mailopen', open);
-    };
     syncMail();
     window.addEventListener('hashchange', syncMail);
     window.addEventListener('popstate', syncMail);
+    if (window.navigation) window.navigation.addEventListener('navigatesuccess', syncMail);
   }
 
-  if (app === 'appSlides') window.addEventListener('popstate', () => { if (loaded && isPresenting() !== presenting) apply(); });
+  if (app === 'appSlides') {
+    let slideTimer = 0;
+    const syncSlides = () => { if (loaded && s.enabled !== false && isPresenting() !== presenting) apply(); };
+    const scheduleSlideSync = () => {
+      if (!loaded || s.enabled === false) return;
+      clearTimeout(slideTimer);
+      slideTimer = setTimeout(syncSlides, 200);
+    };
+    window.addEventListener('popstate', syncSlides);
+    window.addEventListener('hashchange', syncSlides);
+    document.addEventListener('visibilitychange', syncSlides);
+    window.addEventListener('click', scheduleSlideSync, true);
+    window.addEventListener('keydown', scheduleSlideSync, true);
+    if (window.navigation) window.navigation.addEventListener('navigatesuccess', syncSlides);
+  }
 
   // Presenting in Slides / fullscreen video: show true colours.
   document.addEventListener('fullscreenchange', () => {
+    if (s.enabled === false) return;
     root.toggleAttribute('data-msgd-fs', !!document.fullscreenElement);
   });
 })();

@@ -18,6 +18,7 @@ A Firefox add-on that gives Google Docs, Sheets, Slides, Forms and Gmail a fast 
 - **Pictures keep their real colours**, or dim them, or make them dark too.
 - **Hide clutter**: Gemini, "Help me" chips and the right-hand side panel (hidden by default), and optionally the Meet button.
 - **Thin scrollbars** (off by default).
+- **Power button** in the top right to turn the add-on completely off without losing your settings.
 
 Drive and Calendar aren't included: they have Google's own dark theme.
 
@@ -27,7 +28,7 @@ Most dark-mode add-ons recolour the page bit by bit with JavaScript, which lags 
 
 ## Known limits
 
-- Pictures inside a document are drawn together with the text, so in "Dark" they get flipped with the page. Set **Docs page** to "Dimmed white" or "White" to see them in true colours.
+- Pictures inside a document are drawn together with the text, so in "Dark" (and dark "My colours" presets) they get flipped with the page. Set **Docs page** to "Dimmed white" or "White" to see them in true colours.
 - Very strong colours (bright red, yellow) look a little muted.
 - Inside pop-up frames (share dialog, file picker), photos may show as negatives.
 - With Windows high contrast on, dark mode stays off so your contrast colours win. Clean-up still works.

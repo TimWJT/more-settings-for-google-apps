@@ -44,8 +44,11 @@ function msgAppFor(url) {
   try { u = new URL(url); } catch { return null; }
   if (u.hostname === 'mail.google.com') return 'appGmail';
   if (u.hostname !== 'docs.google.com') return null;
-  if (u.pathname.startsWith('/spreadsheets')) return 'appSheets';
-  if (u.pathname.startsWith('/presentation')) return 'appSlides';
-  if (u.pathname.startsWith('/forms')) return 'appForms';
-  return 'appDocs';
+  // Strip optional Google Workspace domain prefix (/a/<domain>/...).
+  const path = u.pathname.replace(/^\/a\/[^/]+(?=\/|$)/, '');
+  if (path.startsWith('/spreadsheets')) return 'appSheets';
+  if (path.startsWith('/presentation')) return 'appSlides';
+  if (path.startsWith('/forms')) return 'appForms';
+  if (path === '/' || path.startsWith('/document') || path.startsWith('/u/')) return 'appDocs';
+  return null;
 }

@@ -18,7 +18,7 @@ A dark mode for Google Docs that doesn't lag. Most dark-mode add-ons recolour th
 - **Dark emails in Gmail**: Gmail's own dark theme leaves opened emails white, so this darkens just the email itself
 - **Pictures keep their real colours**, or dim them, or make them dark too
 - **Hide clutter**: Gemini, "Help me" chips and the side panel
-- **Turn it off per app** for Docs, Sheets, Slides or Forms
+- **Turn it off per app** for Docs, Sheets, Slides or Forms, or use the power button to pause the add-on everywhere
 
 It only runs on docs.google.com and mail.google.com.
 
@@ -41,5 +41,5 @@ Leave "This add-on has a Privacy Policy" unticked. It collects nothing.
 
 ## Notes for the reviewer
 - No build step and no minified code. The files you upload are the source.
-- Dark mode is one CSS filter on `<html>` (`dark.css`). `content.js` only sets a few attributes and CSS variables on `<html>` when settings change, adds one hidden SVG filter (only for the "My colours" Docs page), and has no MutationObservers. It also keeps a one-character on/off flag (`msgd-off-<app>`) in the page's localStorage so a page with dark mode off doesn't flash dark before settings load. Nothing is sent anywhere.
+- Dark mode is one CSS filter on `<html>` (`dark.css`). `content.js` only sets a few `data-msgd-*` attributes on `<html>` when settings change, adds one hidden SVG filter (only for the "My colours" Docs page), dispatches a synthetic `resize` event when toggling the Docs side panel so Docs re-measures the editor width, and has no MutationObservers. It also keeps a one-character on/off flag (`msgd-off-<app>`) in the page's localStorage when dark mode is off (removed when dark mode is on or the add-on is powered off) so a page with dark mode off doesn't flash dark before settings load. Nothing is sent anywhere.
 - Permissions: `storage` for settings, and access to docs.google.com and mail.google.com only. No network requests, no remote code.

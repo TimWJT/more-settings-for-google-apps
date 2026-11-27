@@ -25,10 +25,10 @@
     color-scheme: light !important;      /* the filter does the darkening; native dark widgets would be double-flipped */
   }
 
-  /* Pictures and video: real colours, or real colours but dimmed. ("flip" = no rule: they go dark with the page.)
+  /* Pictures and video: real colours by default (avoids inverted flash before settings load), or dimmed. ("flip" = no rule: they go dark with the page.)
      (No "picture" element: its <img> already matches.) */
-  :root[data-msgd-img="real"]:not([data-msgd-off]):not([data-msgd-fs]):not([data-msgd-app="appGmail"]) :is(img, video, image),
-  :root[data-msgd-img="real"][data-msgd-app="appGmail"][data-msgd-mailopen]:not([data-msgd-off]):not([data-msgd-fs]) :is([role="main"] > .nH > .iY, .aBz > [role="main"] > .nH > .nH > .nH > .aHU, .a3s:not([role="main"] .a3s)) :is(img, video, image) {
+  :root:not([data-msgd-img="flip"]):not([data-msgd-off]):not([data-msgd-fs]):not([data-msgd-app="appGmail"]) :is(img, video, image),
+  :root:not([data-msgd-img="flip"])[data-msgd-app="appGmail"][data-msgd-mailopen]:not([data-msgd-off]):not([data-msgd-fs]) :is([role="main"] > .nH > .iY, .aBz > [role="main"] > .nH > .nH > .nH > .aHU, .a3s:not([role="main"] .a3s)) :is(img, video, image) {
     filter: brightness(var(--msgd-ib)) hue-rotate(180deg) invert(1) contrast(var(--msgd-k)) !important;
   }
   :root[data-msgd-img="dim"]:not([data-msgd-off]):not([data-msgd-fs]):not([data-msgd-app="appGmail"]) :is(img, video, image),
@@ -52,9 +52,10 @@
   }
 
   /* Gmail loading screen: dark instead of white (#111 = Gmail's dark theme backdrop). Plain background colours,
-     no filter, so it costs nothing. #loading = Gmail's loading screen (logo + bar); hidden once Gmail has loaded. */
+     no filter, so it costs nothing. #loading = Gmail's loading screen (logo + bar); hidden once Gmail has loaded.
+     Leave body's own background untouched so Gmail's theme (dark or light) takes over cleanly once loaded. */
   :root[data-msgd-app="appGmail"]:not([data-msgd-off]),
-  :root[data-msgd-app="appGmail"]:not([data-msgd-off]) :is(body, #loading) {
+  :root[data-msgd-app="appGmail"]:not([data-msgd-off]) #loading {
     background-color: #111 !important;
   }
 
@@ -66,13 +67,13 @@
     filter: brightness(var(--msgd-ib)) hue-rotate(180deg) invert(1) contrast(var(--msgd-k)) !important;
   }
   /* "My colours": #msgd-page-map (built by content.js) maps white -> your background and black -> your text,
-     and already undoes the page-wide filter, so the result is your exact colours. Docs page only. */
+     and undoes the page-wide filter without altering the Docs UI shell darkness. Docs page only. */
   :root[data-msgd-page="custom"]:not([data-msgd-off]):not([data-msgd-fs]) :is(.kix-page-paginated, .kix-page-compact) {
     filter: url(#msgd-page-map) !important;
   }
   /* Pictures on a light or custom page already went through the page's filter: don't fix them twice.
      (More specific than the picture rule above, so it wins.) */
-  :root[data-msgd-img]:not([data-msgd-off]):not([data-msgd-fs]):is([data-msgd-page="dim"], [data-msgd-page="white"], [data-msgd-page="custom"]) :is(.kix-page-paginated, .kix-page-compact) :is(img, video, image) {
+  :root:not([data-msgd-img="flip"]):not([data-msgd-off]):not([data-msgd-fs]):is([data-msgd-page="dim"], [data-msgd-page="white"], [data-msgd-page="custom"]) :is(.kix-page-paginated, .kix-page-compact) :is(img, video, image) {
     filter: none !important;
   }
 
@@ -83,14 +84,15 @@
      Editors (Docs, Sheets, Slides, Forms; Gemini also in Gmail, with its own setting), and only buttons and menu items, so a file or doc title
      like "Gemini notes" never disappears. Never inside an email's own content (.a3s), which the sender wrote. */
   :root[data-msgd-nogemini]:is([data-msgd-app="appDocs"], [data-msgd-app="appSheets"], [data-msgd-app="appSlides"], [data-msgd-app="appForms"], [data-msgd-app="appGmail"])
-    :is(button, [role="button"], [role="menuitem"], [role="tab"]):is([aria-label*="Gemini"], [data-tooltip*="Gemini"]):not(.a3s *) { display: none !important; }
+    :is(button, [role="button"], [role="menuitem"], [role="tab"]):is([aria-label*="Gemini" i], [data-tooltip*="Gemini" i], [title*="Gemini" i], [id*="gemini" i]):not(.a3s *) { display: none !important; }
   :root[data-msgd-nohelpme]:is([data-msgd-app="appDocs"], [data-msgd-app="appSheets"], [data-msgd-app="appSlides"], [data-msgd-app="appForms"])
-    :is(button, [role="button"], [role="menuitem"]):is([aria-label^="Help me"], [data-tooltip^="Help me"]) { display: none !important; }
+    :is(button, [role="button"], [role="menuitem"]):is([aria-label^="Help me" i], [data-tooltip^="Help me" i], [title^="Help me" i], [id*="help-me-" i], .docs-ai-prompt-button) { display: none !important; }
   :root[data-msgd-nomeet]:is([data-msgd-app="appDocs"], [data-msgd-app="appSheets"], [data-msgd-app="appSlides"], [data-msgd-app="appForms"])
-    :is(button, [role="button"]):is([aria-label^="Join a call"], [aria-label*="Google Meet"], [data-tooltip*="Google Meet"]) { display: none !important; }
+    :is(#docs-meet-in-editors-entrypointbutton, :is(button, [role="button"]):is([aria-label^="Join a call" i], [aria-label*="Google Meet" i], [data-tooltip*="Google Meet" i], [title*="Google Meet" i])) { display: none !important; }
   /* Side panel: the column of Calendar, Keep, Tasks and Contacts icons on the right. */
   :root[data-msgd-noside]:is([data-msgd-app="appDocs"], [data-msgd-app="appSheets"], [data-msgd-app="appSlides"], [data-msgd-app="appForms"]) :is(.companion-app-switcher-container, .docs-companion-app-switcher-container, #docs-companion-app-switcher) {
     display: none !important;
   }
-  :root[data-msgd-thin] * { scrollbar-width: thin; }
+  :root[data-msgd-thin],
+  :root[data-msgd-thin] :is(body, div, main, section, aside, ul, nav, iframe, textarea) { scrollbar-width: thin; }
 }
