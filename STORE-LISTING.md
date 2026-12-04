@@ -106,7 +106,7 @@ Tick all three certifications:
 - I do not use or transfer user data for purposes that are unrelated to my item's single purpose
 - I do not use or transfer user data to determine creditworthiness or for lending purposes
 
-**Privacy policy URL:** https://github.com/TimWJT/more-settings-for-google-apps#privacy (only asked for if you tick a data type; leave empty otherwise)
+**Privacy policy URL:** https://github.com/TimWJT/more-settings-for-google-apps#privacy (always paste it)
 
 ## Distribution tab
 

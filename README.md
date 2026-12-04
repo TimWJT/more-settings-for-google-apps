@@ -37,7 +37,7 @@ Most dark-mode add-ons recolour the page bit by bit with JavaScript, which lags 
 
 ## Privacy
 
-- Collects no data and makes no network requests. Settings are stored in Firefox on your own computer.
+- Collects no data and makes no network requests. Settings are stored in your browser on your own computer.
 - Only runs on docs.google.com and mail.google.com, and touches no other site.
 
 ## Report a problem

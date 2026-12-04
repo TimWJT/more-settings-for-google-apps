@@ -253,7 +253,7 @@ function render() {
 function showPower() {
   const on = current.enabled !== false;
   $('power').setAttribute('aria-checked', String(on));
-  $('power').title = on ? 'Turn the add-on off' : 'Turn the add-on on';
+  $('power').title = on ? 'Turn everything off' : 'Turn everything on';
   document.body.classList.toggle('off', !on);
   $('rest').inert = !on;
   $('off-bar').hidden = on;

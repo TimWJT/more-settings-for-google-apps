@@ -1,4 +1,4 @@
-// Keep docs and store screenshots out of the packaged .xpi.
+// Keep docs, screenshots and tools out of the packaged zip.
 export default {
-  ignoreFiles: ['*.md', 'screenshots', 'web-ext-config.mjs', '.gitignore', 'tools', 'icons', 'dist'],
+  ignoreFiles: ['tools', '*.md', 'screenshots', 'LICENSE', '*.png', 'web-ext-artifacts', 'web-ext-config.mjs', '.gitignore', 'dist', 'icons'],
 };

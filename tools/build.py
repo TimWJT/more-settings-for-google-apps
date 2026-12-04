@@ -13,6 +13,7 @@ so the same `browser.*` calls work in both. Only Chrome's manifest.json differs:
   - PNG icons from icons/ (Chrome can't use SVG icons)
   - background "scripts" become a service worker
   - a description within Chrome's 132-character limit
+  - minimum_chrome_version (MIN_CHROME)
   - different default shortcuts where needed (CHROME_COMMAND_KEYS)
 Standard library only, no npm packages. Files left out come from web-ext-config.mjs.
 """
@@ -28,6 +29,9 @@ CHROME_DESCRIPTION = 'Fast dark mode for Google Docs, Sheets, Slides, Forms and 
 
 # Chrome-only default shortcuts, for keys Chrome keeps for itself (none here).
 CHROME_COMMAND_KEYS = {}
+
+# Oldest Chrome the code works on: scrollbar-width (thin scrollbars) needs 121; :has() needs 105.
+MIN_CHROME = '121'
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DIST = ROOT / 'dist'
@@ -66,6 +70,7 @@ def chrome_manifest(m):
     assert len(CHROME_DESCRIPTION) <= 132, len(CHROME_DESCRIPTION)
     m['description'] = CHROME_DESCRIPTION
     m['icons'] = PNG_ICONS
+    m['minimum_chrome_version'] = MIN_CHROME
     for name, key in CHROME_COMMAND_KEYS.items():
         if name in m.get('commands', {}):
             m['commands'][name]['suggested_key'] = {'default': key}
