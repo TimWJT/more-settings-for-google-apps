@@ -75,6 +75,22 @@ def main():
           <div style="font-size:16px;opacity:.8;margin-top:8px;line-height:1.3">Fast dark mode for Docs, Sheets, Slides and Gmail</div></div>
           </body></html>''')
         comp.screenshot(path=str(OUT / 'promo-440x280.png'))
+        # Marquee promo tile (1400x560): name on the left, the Docs popup on the right.
+        pop.click('#tab-docs')
+        pop.evaluate(ONLY_CARD, None)
+        pop.wait_for_timeout(300)
+        box = pop.locator('.main').bounding_box()
+        shot = base64.b64encode(pop.screenshot(clip={'x': box['x'], 'y': box['y'], 'width': box['width'], 'height': 470})).decode()
+        comp.set_viewport_size({'width': 1400, 'height': 560})
+        comp.set_content(f'''<html><body style="margin:0;width:1400px;height:560px;background:{BG};display:flex;align-items:center;
+          padding:0 90px;box-sizing:border-box;font-family:'Segoe UI',sans-serif;color:#fff;overflow:hidden">
+          <div style="flex:1"><img src="data:image/png;base64,{icon}" style="width:96px;height:96px">
+          <div style="font-size:54px;font-weight:700;line-height:1.1;margin-top:18px">More Settings for Google Apps</div>
+          <div style="font-size:26px;opacity:.8;margin-top:14px;line-height:1.35">Fast dark mode for Docs, Sheets, Slides and Gmail</div></div>
+          <div style="width:{int(box['width'])}px;height:470px;border-radius:16px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.55);margin-left:60px">
+          <img src="data:image/png;base64,{shot}" style="display:block"></div>
+          </body></html>''')
+        comp.screenshot(path=str(OUT / 'marquee-1400x560.png'))
         ctx.close()
 
 
