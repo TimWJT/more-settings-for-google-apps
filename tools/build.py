@@ -3,60 +3,84 @@
     python tools/build.py
 
 Writes:
-  dist/firefox.zip   the add-on exactly as it is in the repo (same files as `web-ext build`)
+  dist/firefox.zip   the add-on as it is in the repo (the same files `web-ext build` packs)
   dist/chrome.zip    the Chrome Web Store package
   dist/chrome/       the same Chrome files unpacked, for chrome://extensions > Load unpacked
 
-The Chrome copy differs only in manifest.json (no Firefox-only keys, PNG icons, which Chrome
-needs instead of SVG) and carries the PNG icons from icons/. The code is shared: settings.js
-starts with `globalThis.browser ??= chrome`, so the same `browser.*` calls work in both.
-Standard library only, no npm packages.
+The code is shared. settings.js (and background.js, if any) start with `globalThis.browser ??= chrome`,
+so the same `browser.*` calls work in both. Only Chrome's manifest.json differs:
+  - no browser_specific_settings (Firefox only)
+  - PNG icons from icons/ (Chrome can't use SVG icons)
+  - background "scripts" become a service worker
+  - a description within Chrome's 132-character limit
+  - different default shortcuts where needed (CHROME_COMMAND_KEYS)
+Standard library only, no npm packages. Files left out come from web-ext-config.mjs.
 """
+import fnmatch
 import json
 import pathlib
+import re
 import shutil
 import zipfile
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
-DIST = ROOT / 'dist'
-
-# Never packaged (same list as web-ext-config.mjs plus web-ext's own defaults).
-SKIP_DIRS = {'.git', 'node_modules', 'web-ext-artifacts', 'dist', 'tools', 'screenshots', 'icons'}
-SKIP_FILES = {'web-ext-config.mjs', '.gitignore'}
-SKIP_SUFFIXES = {'.md', '.zip', '.xpi', '.diff'}
-
-# Chrome refuses a manifest description over 132 characters; Firefox's is longer.
+# Chrome refuses a manifest description over 132 characters.
 CHROME_DESCRIPTION = 'Fast dark mode for Google Docs, Sheets, Slides, Forms and Gmail emails, plus hiding Gemini and the side panel. Unofficial.'
 
-PNG_ICONS = {'16': 'icons/icon-16.png', '32': 'icons/icon-32.png',
-             '48': 'icons/icon-48.png', '128': 'icons/icon-128.png'}
+# Chrome-only default shortcuts, for keys Chrome keeps for itself (none here).
+CHROME_COMMAND_KEYS = {}
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+DIST = ROOT / 'dist'
+PNG_ICONS = {s: f'icons/icon-{s}.png' for s in ('16', '32', '48', '128')}
+# web-ext's own defaults, plus this script's output and the Chrome-only icons.
+ALWAYS_SKIP = ['node_modules', 'web-ext-artifacts', 'dist', 'icons', '*.zip', '*.xpi']
+
+
+def ignore_patterns():
+    cfg = (ROOT / 'web-ext-config.mjs').read_text(encoding='utf-8')
+    block = re.search(r'ignoreFiles\s*:\s*\[(.*?)\]', cfg, re.S)
+    return ALWAYS_SKIP + (re.findall(r"""['"]([^'"]+)['"]""", block.group(1)) if block else [])
+
+
+def skipped(rel, patterns):
+    parts = rel.parts
+    if any(p.startswith('.') for p in parts):
+        return True
+    for pat in patterns:
+        # A pattern matches the path itself or any folder it sits in (like web-ext).
+        for i in range(1, len(parts) + 1):
+            if fnmatch.fnmatch('/'.join(parts[:i]), pat):
+                return True
+    return False
 
 
 def source_files():
-    out = []
-    for p in sorted(ROOT.rglob('*')):
-        rel = p.relative_to(ROOT)
-        if p.is_dir() or rel.parts[0] in SKIP_DIRS or any(part.startswith('.') for part in rel.parts):
-            continue
-        if rel.name in SKIP_FILES or p.suffix.lower() in SKIP_SUFFIXES:
-            continue
-        out.append(rel)
-    return out
+    pats = ignore_patterns()
+    return [p.relative_to(ROOT) for p in sorted(ROOT.rglob('*'))
+            if p.is_file() and not skipped(p.relative_to(ROOT), pats)]
 
 
 def chrome_manifest(m):
     m = json.loads(json.dumps(m))
     m.pop('browser_specific_settings', None)
-    m['description'] = CHROME_DESCRIPTION
     assert len(CHROME_DESCRIPTION) <= 132, len(CHROME_DESCRIPTION)
+    m['description'] = CHROME_DESCRIPTION
     m['icons'] = PNG_ICONS
+    for name, key in CHROME_COMMAND_KEYS.items():
+        if name in m.get('commands', {}):
+            m['commands'][name]['suggested_key'] = {'default': key}
     if 'action' in m:
         m['action']['default_icon'] = PNG_ICONS
-    bg = m.get('background')
-    if bg and 'scripts' in bg:
-        # Chrome MV3 runs the background as one service worker; background-sw.js loads the scripts.
-        m['background'] = {'service_worker': 'background-sw.js'}
-    return m
+    extra = {}
+    scripts = (m.get('background') or {}).get('scripts')
+    if scripts:
+        if len(scripts) == 1:
+            m['background'] = {'service_worker': scripts[0]}
+        else:
+            loader = 'background-sw.js'
+            extra[loader] = ('importScripts(' + ', '.join(json.dumps(s) for s in scripts) + ');\n').encode()
+            m['background'] = {'service_worker': loader}
+    return m, extra
 
 
 def write_zip(path, entries):
@@ -67,19 +91,16 @@ def write_zip(path, entries):
 
 def main():
     manifest = json.loads((ROOT / 'manifest.json').read_text(encoding='utf-8'))
-    files = source_files()
     DIST.mkdir(exist_ok=True)
 
-    ff = [(f.as_posix(), (ROOT / f).read_bytes()) for f in files if f.as_posix() != 'background-sw.js']
+    ff = [(f.as_posix(), (ROOT / f).read_bytes()) for f in source_files()]
     write_zip(DIST / 'firefox.zip', ff)
 
-    cm = chrome_manifest(manifest)
+    cm, extra = chrome_manifest(manifest)
     cr = [(n, d) for n, d in ff if n != 'manifest.json']
     cr.append(('manifest.json', (json.dumps(cm, indent=2) + '\n').encode()))
-    for rel in PNG_ICONS.values():
-        cr.append((rel, (ROOT / rel).read_bytes()))
-    if 'service_worker' in cm.get('background', {}):
-        cr.append(('background-sw.js', (ROOT / 'background-sw.js').read_bytes()))
+    cr += [(rel, (ROOT / rel).read_bytes()) for rel in PNG_ICONS.values()]
+    cr += list(extra.items())
     cr.sort()
     write_zip(DIST / 'chrome.zip', cr)
 
