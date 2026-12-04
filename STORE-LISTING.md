@@ -54,7 +54,7 @@ Paste these into the Chrome Web Store developer dashboard (https://chrome.google
 
 **Description** (plain text, no Markdown; paste as is)
 
-A dark mode for Google Docs that doesn't lag. Most dark-mode extensions recolour the page bit by bit while you type. This one uses a single colour filter, so typing stays as fast as normal.
+A dark mode for Google Docs, Sheets, Slides, Forms and Gmail that doesn't lag. Most dark-mode extensions recolour the page bit by bit while you type. This one uses a single colour filter, so typing stays as fast as normal.
 
 What it does:
 • Dark mode for Docs, Sheets, Slides and Forms, with a choice of darkness (charcoal, soft, dark grey or black)
