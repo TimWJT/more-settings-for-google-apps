@@ -1,3 +1,6 @@
+// Chrome names the extension API `chrome`, Firefox `browser`; both return promises in MV3.
+globalThis.browser ??= chrome;
+
 // Default settings, shared by content.js and popup.js.
 const MSG_DEFAULTS = {
   enabled: true,          // power button: false = the add-on changes nothing anywhere

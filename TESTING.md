@@ -35,3 +35,8 @@ Tick these off in Firefox while signed in.
 Fake Gmail-sized inbox (1,000 rows, images, deep `.nH` nesting) inserted in 40 chunks, timing style work, median of 5:
 no add-on ~200 ms; old 1.0.1 rules ~7,400-8,900 ms (`:has()` inside the picture rules, re-checked on every change);
 1.0.2 ~185 ms with the inbox, ~197 ms with an email open. Rules with `:has()` cost nothing while a `:root` attribute gates them off.
+
+## Chrome (2026-12-04)
+`python tools/build.py && python tools/test_chrome.py`: 66 checks pass in Chrome 158 on public Docs, Sheets and Slides files
+(every popup control, live changes on the page, power button, reload keeps settings, other sites untouched, no errors).
+Not tested in Chrome: Gmail and Forms (need sign-in), the popup opening on the right tab for the current app, typing speed.

@@ -2,6 +2,8 @@
 
 A Firefox add-on that gives Google Docs, Sheets, Slides, Forms and Gmail a fast dark mode, plus options to hide Gemini and other clutter.
 
+<!-- TODO once it's live on the Chrome Web Store: say "A Firefox and Chrome extension", add the Chrome install link next to Firefox's, and change "Firefox version" / "stored in Firefox" below to "browser". -->
+
 **[Install from Firefox Add-ons](https://addons.mozilla.org/firefox/addon/more-settings-for-google-apps/)** (Firefox 128 or later)
 
 ![Dark mode settings for Docs](screenshots/1-docs.png)
@@ -45,7 +47,9 @@ Open an issue on the [Issues page](https://github.com/TimWJT/more-settings-for-g
 ## For developers
 
 - Run from source: open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on** and pick `manifest.json`. Open a Google Doc. After editing a file, click **Reload** on the add-on there and refresh the tab.
-- Build: `npx web-ext build --overwrite-dest` (the files left out are listed in `web-ext-config.mjs`)
+- Build both packages: `python tools/build.py` writes `dist/firefox.zip` and `dist/chrome.zip` (plus `dist/chrome/` for Chrome's **Load unpacked**). The code is the same for both; only Chrome's `manifest.json` differs (no Firefox-only keys, PNG icons from `icons/`, a description under Chrome's 132-character limit). `settings.js` maps `browser` to `chrome` in Chrome.
+- Test the Chrome build: `python tools/test_chrome.py` loads `dist/chrome` into Chrome with a throwaway profile and clicks through every popup control on public Docs, Sheets and Slides files (Gmail needs a signed-in profile, so it isn't covered).
+- Firefox lint: `npx web-ext lint` (the files left out are listed in `web-ext-config.mjs`)
 - The filter maths is explained at the top of `dark.css`. Test steps and the status of the clean-up selectors are in [TESTING.md](TESTING.md).
 
 ## Licence
